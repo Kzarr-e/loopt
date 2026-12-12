@@ -1,0 +1,70 @@
+// Friendly, plain-text email copy. Times are always shown in the reader's own zone.
+import { fmtDay, fmtDayRange, fmtTime, zoneAbbr, zoneLabel } from "../time";
+
+type Sess = { name: string; start: Date; end: Date; people?: string[] };
+
+const sig = "— The Acme Robotics recruiting team (sent with Loopt)";
+
+export function candidateInviteEmail(p: { candidateName: string; jobTitle: string; stageName: string; link: string; optionCount: number; expiresAt: Date; zone: string }) {
+  return {
+    subject: `Pick a time for your ${p.stageName} — ${p.jobTitle}`,
+    body: `Hi ${p.candidateName.split(" ")[0]},
+
+Thanks for your interest in the ${p.jobTitle} role! We'd love to set up your ${p.stageName}.
+
+We've found ${p.optionCount} times that work for the interview team. Please choose the one that suits you best:
+
+${p.link}
+
+These times are held for you until ${fmtDay(p.expiresAt, p.zone)} at ${fmtTime(p.expiresAt, p.zone)} ${zoneAbbr(p.expiresAt, p.zone)}. If none of them work, just tell us on that page and we'll find more.
+
+${sig}`,
+  };
+}
+
+export function candidateConfirmationEmail(p: { candidateName: string; jobTitle: string; stageName: string; sessions: Sess[]; zone: string; videoLink?: string | null; link: string }) {
+  const lines = p.sessions.map((s) => `• ${s.name}: ${fmtDayRange(s.start, s.end, p.zone)}${s.people?.length ? ` — with ${s.people.join(", ")}` : ""}`).join("\n");
+  return {
+    subject: `Confirmed: your ${p.stageName} for ${p.jobTitle}`,
+    body: `Hi ${p.candidateName.split(" ")[0]},
+
+You're all set! Here are your interview details (times shown in ${zoneLabel(p.zone)}):
+
+${lines}
+
+${p.videoLink ? `Join by video: ${p.videoLink}\n\n` : ""}A calendar invite (.ics) is attached — open it to add everything to your calendar.
+
+Need to make a change? Use your scheduling page: ${p.link}
+
+Good luck — we're looking forward to meeting you!
+
+${sig}`,
+  };
+}
+
+export function interviewerInviteEmail(p: { interviewerName: string; candidateName: string; jobTitle: string; sessions: (Sess & { role: string })[]; zone: string; videoLink?: string | null }) {
+  const lines = p.sessions.map((s) => `• ${s.name}${s.role === "shadow" ? " (you're shadowing)" : ""}: ${fmtDayRange(s.start, s.end, p.zone)}`).join("\n");
+  return {
+    subject: `Interview: ${p.candidateName} — ${p.jobTitle}`,
+    body: `Hi ${p.interviewerName.split(" ")[0]},
+
+You're interviewing ${p.candidateName} for ${p.jobTitle} (times in your zone, ${zoneLabel(p.zone)}):
+
+${lines}
+
+${p.videoLink ? `Video link: ${p.videoLink}\n` : ""}Resume: (link coming in Phase 2)
+
+The event has been added to your calendar. If you can't make it, decline the invite and the coordinator will find a substitute.
+
+${sig}`,
+  };
+}
+
+export function coordinatorAttentionEmail(p: { candidateName: string; reason: string; note?: string | null; link: string }) {
+  return {
+    subject: `Needs attention: ${p.candidateName}`,
+    body: `${p.reason}
+${p.note ? `\nCandidate's message:\n"${p.note}"\n` : ""}
+Open the request: ${p.link}`,
+  };
+}

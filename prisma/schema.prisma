@@ -1,0 +1,243 @@
+// Loopt data model.
+// All times are stored in UTC. Each person's time zone is stored as an IANA
+// name (e.g. "Asia/Kolkata") and only used for display and working hours.
+// SQLite has no enums, so "status"-like fields are strings; the allowed values
+// are listed in comments and in src/lib/types.ts.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Organization {
+  id           String        @id @default(cuid())
+  name         String
+  timeZone     String        @default("America/New_York")
+  workStart    String        @default("09:00") // default working hours for new interviewers
+  workEnd      String        @default("17:00")
+  holdHours    Int           @default(24) // how long tentative holds last
+  users        User[]
+  interviewers Interviewer[]
+  jobs         Job[]
+  createdAt    DateTime      @default(now())
+}
+
+model User {
+  id             String       @id @default(cuid())
+  name           String
+  email          String       @unique
+  role           String       @default("coordinator") // coordinator | recruiter | admin
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  createdAt      DateTime     @default(now())
+}
+
+model Interviewer {
+  id                   String               @id @default(cuid())
+  name                 String
+  email                String               @unique
+  title                String?
+  timeZone             String
+  calendarProvider     String               @default("mock") // mock | google | microsoft
+  calendarTokens       String? // encrypted OAuth tokens (Phase 3)
+  workStart            String               @default("09:00") // local time, HH:mm
+  workEnd              String               @default("17:00")
+  workDays             String               @default("1,2,3,4,5") // 1 = Monday ... 7 = Sunday
+  maxInterviewsPerDay  Int                  @default(2)
+  maxInterviewsPerWeek Int                  @default(5)
+  active               Boolean              @default(true)
+  organizationId       String
+  organization         Organization         @relation(fields: [organizationId], references: [id])
+  skills               InterviewerSkill[]
+  busyBlocks           BusyBlock[]
+  holds                SlotHold[]
+  assignments          BookingInterviewer[]
+  hiringFor            Job[]                @relation("HiringManager")
+  createdAt            DateTime             @default(now())
+}
+
+model InterviewerSkill {
+  id            String      @id @default(cuid())
+  interviewerId String
+  interviewer   Interviewer @relation(fields: [interviewerId], references: [id], onDelete: Cascade)
+  tag           String // java, system-design, hiring-manager, culture, ...
+  level         String      @default("qualified") // qualified | training
+
+  @@unique([interviewerId, tag])
+}
+
+// The fake calendar used by MockCalendarProvider. Titles are PRIVATE: they are
+// never sent to candidates or agencies (only start/end are).
+model BusyBlock {
+  id            String      @id @default(cuid())
+  interviewerId String
+  interviewer   Interviewer @relation(fields: [interviewerId], references: [id], onDelete: Cascade)
+  start         DateTime
+  end           DateTime
+  title         String
+  kind          String      @default("meeting") // meeting | interview (interviews count toward load limits)
+  bookingId     String? // set when Loopt created this event
+  createdAt     DateTime    @default(now())
+
+  @@index([interviewerId, start])
+}
+
+model Job {
+  id              String         @id @default(cuid())
+  title           String
+  department      String?
+  organizationId  String
+  organization    Organization   @relation(fields: [organizationId], references: [id])
+  hiringManagerId String?
+  hiringManager   Interviewer?   @relation("HiringManager", fields: [hiringManagerId], references: [id])
+  plan            InterviewPlan?
+  candidates      Candidate[]
+  createdAt       DateTime       @default(now())
+}
+
+model InterviewPlan {
+  id     String           @id @default(cuid())
+  jobId  String           @unique
+  job    Job              @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  stages InterviewStage[]
+}
+
+model InterviewStage {
+  id       String             @id @default(cuid())
+  planId   String
+  plan     InterviewPlan      @relation(fields: [planId], references: [id], onDelete: Cascade)
+  name     String
+  order    Int
+  sessions InterviewSession[]
+  requests ScheduleRequest[]
+}
+
+model InterviewSession {
+  id               String           @id @default(cuid())
+  stageId          String
+  stage            InterviewStage   @relation(fields: [stageId], references: [id], onDelete: Cascade)
+  name             String
+  durationMin      Int
+  requiredSkill    String?
+  interviewerCount Int              @default(1)
+  order            Int
+  canBeParallel    Boolean          @default(false)
+  bufferBeforeMin  Int              @default(0)
+  bufferAfterMin   Int              @default(0)
+  mode             String           @default("video") // video | in_person
+  room             String?
+  bookings         BookingSession[]
+}
+
+model Candidate {
+  id        String            @id @default(cuid())
+  name      String
+  email     String
+  phone     String?
+  timeZone  String
+  jobId     String
+  job       Job               @relation(fields: [jobId], references: [id])
+  requests  ScheduleRequest[]
+  createdAt DateTime          @default(now())
+}
+
+model ScheduleRequest {
+  id              String     @id @default(cuid())
+  candidateId     String
+  candidate       Candidate  @relation(fields: [candidateId], references: [id])
+  stageId         String
+  stage           InterviewStage @relation(fields: [stageId], references: [id])
+  // draft | sent | held | booked | reschedule_requested | needs_attention | cancelled | completed
+  status          String     @default("draft")
+  attentionReason String?
+  token           String     @unique // secret part of the candidate link
+  expiresAt       DateTime? // when the candidate link / holds expire
+  optionsJson     String? // the options offered to the candidate (JSON)
+  candidateNote   String? // "None of these work" free text
+  createdById     String?
+  holds           SlotHold[]
+  booking         Booking?
+  messages        Message[]
+  sentAt          DateTime?
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+}
+
+model SlotHold {
+  id            String          @id @default(cuid())
+  requestId     String
+  request       ScheduleRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  interviewerId String
+  interviewer   Interviewer     @relation(fields: [interviewerId], references: [id], onDelete: Cascade)
+  optionIndex   Int
+  start         DateTime
+  end           DateTime
+  expiresAt     DateTime
+  status        String          @default("active") // active | released | converted
+  createdAt     DateTime        @default(now())
+
+  @@index([interviewerId, status])
+}
+
+model Booking {
+  id         String           @id @default(cuid())
+  requestId  String           @unique
+  request    ScheduleRequest  @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  start      DateTime
+  end        DateTime
+  videoLink  String?
+  icsContent String
+  sessions   BookingSession[]
+  createdAt  DateTime         @default(now())
+}
+
+model BookingSession {
+  id           String               @id @default(cuid())
+  bookingId    String
+  booking      Booking              @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  sessionId    String
+  session      InterviewSession     @relation(fields: [sessionId], references: [id])
+  start        DateTime
+  end          DateTime
+  interviewers BookingInterviewer[]
+}
+
+model BookingInterviewer {
+  id               String         @id @default(cuid())
+  bookingSessionId String
+  bookingSession   BookingSession @relation(fields: [bookingSessionId], references: [id], onDelete: Cascade)
+  interviewerId    String
+  interviewer      Interviewer    @relation(fields: [interviewerId], references: [id])
+  role             String         @default("interviewer") // interviewer | shadow
+  calendarEventId  String?
+  provider         String         @default("mock")
+}
+
+model Message {
+  id              String           @id @default(cuid())
+  requestId       String?
+  request         ScheduleRequest? @relation(fields: [requestId], references: [id], onDelete: SetNull)
+  toEmail         String
+  toName          String?
+  replyTo         String?
+  subject         String
+  body            String
+  icsContent      String? // calendar attachment, if any
+  status          String           @default("sent") // draft | approved | sent
+  createdBy       String           @default("human") // human | ai | system
+  createdAt       DateTime         @default(now())
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actor      String // user email, "candidate", "system" or "ai"
+  action     String
+  entityType String
+  entityId   String
+  detail     String?
+  createdAt  DateTime @default(now())
+}
