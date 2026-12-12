@@ -72,3 +72,40 @@ address (`reply+<requestId>@loopt.dev`) ready for Phase 2/3 inbound replies.
 
 **Not in Phase 1:** parallel sessions (`canBeParallel` is stored but not used
 yet), rooms booking, candidate reschedule/cancel (Phase 2).
+
+## Interviewers by email (added 2026-12-12)
+
+**Add interviewers by company email, like GoodTime.** Kay's direction: type a
+coworker's work email and Loopt should see their availability without them
+doing anything. For Phase 3 this means the **main** way to connect calendars is
+a one-time company-wide connection (Google Workspace admin approval or Microsoft
+365 admin consent, free/busy only, events created from a shared scheduling@
+calendar). "Each interviewer connects their own calendar" becomes the
+**fallback** (small companies with no admin, people outside the company). This
+replaces the per-interviewer OAuth plan in CLAUDE.md Phase 3.
+
+**Free/busy only, even for coordinators.** The week view shows calendar time as
+plain "Busy" — that's all a real company free/busy feed provides. Loopt's own
+interviews and holds are labelled (Loopt created them). Meeting titles in the
+demo data are never shown.
+
+**No calendar → never auto-scheduled.** Someone Loopt can't find (outside the
+company domain, or a typo) can still be added, but is saved with calendar
+"none" and left out of the engine. Guessing they're free would cause
+double-bookings. Shown with an amber "No calendar · not scheduled" label.
+
+**Typos are caught, not guessed.** An address that isn't found is compared
+with known addresses; a near miss (1–2 letters) gets a "Did you mean …?"
+button. Bulk add skips anything not found and reports why.
+
+**Demo directory.** In mock mode `Organization.emailDomain` (acme.test) plus a
+list of 8 extra Acme employees in `src/lib/calendar/mock-directory.ts` stand in
+for the company directory. Adding one generates a realistic fake calendar,
+deterministic per email.
+
+**Email can't be edited.** A different email is a different calendar; add a
+new interviewer instead and pause the old one. "Pause scheduling" (inactive)
+is used instead of delete so past interviews keep their history.
+
+**Overnight working hours** (e.g. 22:00–06:00) aren't supported yet; the form
+asks for hours that end at least 1 hour after they start on the same day.

@@ -17,6 +17,7 @@ model Organization {
   id           String        @id @default(cuid())
   name         String
   timeZone     String        @default("America/New_York")
+  emailDomain  String? // company email domain, e.g. "acme.com" (whose calendars Loopt can look up)
   workStart    String        @default("09:00") // default working hours for new interviewers
   workEnd      String        @default("17:00")
   holdHours    Int           @default(24) // how long tentative holds last
@@ -42,7 +43,7 @@ model Interviewer {
   email                String               @unique
   title                String?
   timeZone             String
-  calendarProvider     String               @default("mock") // mock | google | microsoft
+  calendarProvider     String               @default("mock") // mock | google | microsoft | none (no calendar: never auto-scheduled)
   calendarTokens       String? // encrypted OAuth tokens (Phase 3)
   workStart            String               @default("09:00") // local time, HH:mm
   workEnd              String               @default("17:00")

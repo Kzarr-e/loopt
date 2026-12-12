@@ -55,7 +55,9 @@ export function zoneAbbr(date: Date | string, zone: string) {
     const alt = dt.setLocale(locale).toFormat("ZZZZ");
     if (!/^(GMT|UTC)[+-]/.test(alt)) return alt;
   }
-  return us;
+  // No English locale has a short name for these; use the everyday one.
+  const EVERYDAY: Record<string, string> = { "Asia/Tokyo": "JST", "Asia/Seoul": "KST", "Asia/Shanghai": "CST", "Asia/Hong_Kong": "HKT", "Asia/Manila": "PHT", "Asia/Jakarta": "WIB" };
+  return EVERYDAY[zone] ?? us;
 }
 
 export function zoneLabel(zone: string) {

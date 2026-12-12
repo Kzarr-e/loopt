@@ -30,7 +30,9 @@ export class SchedulingError extends Error {}
 export async function loadEngineInterviewers(from: Date, to: Date, opts: { excludeRequestId?: string; onlyIds?: string[] } = {}) {
   const now = new Date();
   const rows = await db.interviewer.findMany({
-    where: { active: true, ...(opts.onlyIds ? { id: { in: opts.onlyIds } } : {}) },
+    // People without a calendar Loopt can see are never auto-scheduled:
+    // we can't know if they're free, so we don't guess.
+    where: { active: true, calendarProvider: { not: "none" }, ...(opts.onlyIds ? { id: { in: opts.onlyIds } } : {}) },
     include: { skills: true },
   });
   const ids = rows.map((r) => r.id);

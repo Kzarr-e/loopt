@@ -75,7 +75,7 @@ export async function seed(db: PrismaClient, log: (msg: string) => void = consol
   await db.organization.deleteMany();
 
   const org = await db.organization.create({
-    data: { name: "Acme Robotics", timeZone: "America/New_York", holdHours: 24 },
+    data: { name: "Acme Robotics", timeZone: "America/New_York", emailDomain: "acme.test", holdHours: 24 },
   });
   await db.user.create({
     data: { name: "Kay (Coordinator)", email: "coordinator@loopt.dev", role: "coordinator", organizationId: org.id },

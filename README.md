@@ -36,6 +36,12 @@ To start over with fresh demo data at any time: `npm run db:seed`.
 5. Try *Wei Zhang* → *Leadership panel* (3 interviewers at the same time), open
    the candidate link and choose **None of these work** → it jumps to the top of
    the dashboard under *Needs attention*.
+6. **Interviewers → + Add interviewer** → type `mei.tanaka@acme.test`. Loopt
+   finds her in the company calendar and fills in name, title, Tokyo time zone
+   and hours. Tap a skill, press **Add interviewer**: you land on her week
+   (free / busy / held / Loopt interviews), in her time or yours.
+   Try a typo like `rahul.vrema@acme.test` (Loopt suggests the right address),
+   or **Paste a list** of several emails at once.
 
 ## Tests
 
@@ -50,6 +56,12 @@ npm test
   database: send → holds → book → calendar events → emails + .ics → expiry →
   "none of these work", and a check that private event titles never reach the
   candidate.
+- `src/lib/availability/week.test.ts` — the interviewer week view: free time
+  around busy blocks and holds, Hyderabad hours on a New York grid, midnight,
+  daylight saving, daily load and "next free hour".
+- `src/lib/interviewers.test.ts` — adding by email: name guessing, pasted
+  lists, typo suggestions, validation, demo calendars, and "no calendar → never
+  auto-scheduled".
 
 ## Where things live
 
@@ -57,7 +69,8 @@ npm test
 | --- | --- |
 | `src/lib/availability/` | The availability engine (pure code, no database) + its tests |
 | `src/lib/scheduling/service.ts` | Find times, send, holds, book, expire — glues DB + calendars + engine |
-| `src/lib/calendar/` | Calendar adapters: `mock` (now), `google` and `microsoft` (Phase 3) |
+| `src/lib/calendar/` | Calendar adapters: `mock` (now), `google` and `microsoft` (Phase 3); `mock-directory.ts` = demo company directory |
+| `src/lib/interviewers.ts` | Add/edit interviewers by email, bulk add, week view data |
 | `src/lib/email/` | Outbox "sending", email text, `.ics` calendar files |
 | `src/app/(app)/` | Coordinator screens (login required) |
 | `src/app/c/[token]/` | Candidate page (public, opened by private link) |

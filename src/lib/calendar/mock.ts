@@ -2,7 +2,8 @@
 // Lets the whole product work end to end without Google/Microsoft accounts.
 import { randomBytes } from "node:crypto";
 import { db } from "../db";
-import type { BusyInterval, CalendarProvider, CreateEventInput, CreatedEvent } from "./types";
+import type { BusyInterval, CalendarLookup, CalendarProvider, CreateEventInput, CreatedEvent } from "./types";
+import { demoCalendarBlocks, directoryFor } from "./mock-directory";
 
 function fakeMeetCode() {
   const a = "abcdefghijkmnopqrstuvwxyz";
@@ -12,6 +13,50 @@ function fakeMeetCode() {
 
 export class MockCalendarProvider implements CalendarProvider {
   readonly name = "mock" as const;
+
+  /** Demo stand-in for a company directory lookup (see mock-directory.ts). */
+  async lookup(email: string): Promise<CalendarLookup> {
+    const address = email.trim().toLowerCase();
+    const org = await db.organization.findFirst();
+    const domain = org?.emailDomain?.toLowerCase();
+    const company = org?.name ?? "your company";
+    if (!domain || !address.endsWith(`@${domain}`)) {
+      return {
+        found: false,
+        provider: "mock",
+        message: domain
+          ? `Not an @${domain} address. Loopt can see ${company} calendars only. Outside people will connect their own calendar (Phase 3).`
+          : "No company email domain is set, so Loopt can't look up calendars.",
+      };
+    }
+    const person = directoryFor(domain).find((p) => p.email === address);
+    if (person) {
+      return { found: true, provider: "mock", ...person, workDays: person.workDays ?? [1, 2, 3, 4, 5], message: `Found in the ${company} calendar (demo directory).` };
+    }
+    // People already added as interviewers are in the directory too.
+    const existing = await db.interviewer.findUnique({ where: { email: address } });
+    if (existing && existing.calendarProvider === "mock") {
+      return {
+        found: true,
+        provider: "mock",
+        name: existing.name,
+        title: existing.title ?? undefined,
+        timeZone: existing.timeZone,
+        workStart: existing.workStart,
+        workEnd: existing.workEnd,
+        workDays: existing.workDays.split(",").map(Number),
+        message: `Found in the ${company} calendar (demo directory).`,
+      };
+    }
+    return { found: false, provider: "mock", message: `No one at ${company} has this address. Check the spelling.` };
+  }
+
+  /** Give a newly added demo interviewer a realistic fake calendar. */
+  async provisionDemoCalendar(interviewerId: string, p: { email: string; timeZone: string; workStart: string; workEnd: string; workDays: number[] }, from = new Date()) {
+    const blocks = demoCalendarBlocks(p, from);
+    await db.busyBlock.createMany({ data: blocks.map((b) => ({ ...b, interviewerId })) });
+    return blocks.length;
+  }
 
   async getFreeBusy(interviewerIds: string[], from: Date, to: Date) {
     const rows = await db.busyBlock.findMany({

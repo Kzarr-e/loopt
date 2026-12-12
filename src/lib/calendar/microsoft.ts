@@ -7,6 +7,7 @@ const notYet = () => {
 
 export class MicrosoftCalendarProvider implements CalendarProvider {
   readonly name = "microsoft" as const;
+  lookup = notYet;
   getFreeBusy = notYet;
   createEvent = notYet;
   deleteEvent = notYet;
