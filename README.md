@@ -24,7 +24,11 @@ To start over with fresh demo data at any time: `npm run db:seed`.
 
 ## Try the flow (5 minutes)
 
-1. **New request** → choose *Ananya Rao* (Hyderabad) → stage *Onsite loop*.
+0. **Candidates** (or a job page) shows everyone who applied. Only candidates
+   approved to interview appear in New request. Try **Ask Sarah to approve** on
+   Daniel Okafor, open the link from the Outbox as Sarah, approve — or click
+   **Approve & schedule** on Sophie to go straight to her best times.
+1. **New request** → choose *Ananya Rao* (Hyderabad, approved for *Onsite loop*).
    Loopt shows the 8 best times for a 3-interview loop, each interviewer with
    their own local time, plus an in-training shadow when one is free.
 2. Click **Send to candidate**. Times are held for 24 hours.
@@ -59,6 +63,9 @@ npm test
 - `src/lib/availability/week.test.ts` — the interviewer week view: free time
   around busy blocks and holds, Hyderabad hours on a New York grid, midnight,
   daylight saving, daily load and "next free hour".
+- `src/lib/candidates.test.ts` — candidate review: only approved candidates
+  (for that stage) can be scheduled, no double requests, hiring manager's
+  one-click link, not moving forward releases held times.
 - `src/lib/interviewers.test.ts` — adding by email: name guessing, pasted
   lists, typo suggestions, validation, demo calendars, and "no calendar → never
   auto-scheduled".
@@ -70,6 +77,8 @@ npm test
 | `src/lib/availability/` | The availability engine (pure code, no database) + its tests |
 | `src/lib/scheduling/service.ts` | Find times, send, holds, book, expire — glues DB + calendars + engine |
 | `src/lib/calendar/` | Calendar adapters: `mock` (now), `google` and `microsoft` (Phase 3); `mock-directory.ts` = demo company directory |
+| `src/lib/candidates.ts` | Candidate review: approve for a stage, hiring-manager link, not moving forward |
+| `src/app/review/[token]/` | Hiring manager's one-click approval page (public, private link) |
 | `src/lib/interviewers.ts` | Add/edit interviewers by email, bulk add, week view data |
 | `src/lib/email/` | Outbox "sending", email text, `.ics` calendar files |
 | `src/app/(app)/` | Coordinator screens (login required) |

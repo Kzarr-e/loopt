@@ -167,6 +167,14 @@ export async function createAndSendRequest(params: { candidateId: string; stageI
   if (!candidate) throw new SchedulingError("Candidate not found.");
   const stage = await stageWithSessions(params.stageId);
   if (stage.plan.jobId !== candidate.jobId) throw new SchedulingError("That stage belongs to a different job than this candidate.");
+  // Only candidates a recruiter or hiring manager approved, for this stage.
+  if (candidate.status !== "approved") throw new SchedulingError(`${candidate.name} isn't approved to interview yet. Approve them on the job page first.`);
+  if (candidate.approvedStageId !== stage.id) throw new SchedulingError(`${candidate.name} is approved for a different stage, not the ${stage.name}. Change the approval on the job page first.`);
+  // Never two live requests for the same interview.
+  const open = await db.scheduleRequest.findFirst({
+    where: { candidateId: candidate.id, stageId: stage.id, status: { in: ["draft", "sent", "held", "booked", "reschedule_requested"] } },
+  });
+  if (open) throw new SchedulingError(`${candidate.name} already has a ${stage.name} request (${open.status}). Open it instead of sending another.`);
   const org = await db.organization.findFirstOrThrow();
 
   // Re-check every chosen time right now: calendars may have changed since the
@@ -223,6 +231,12 @@ export async function createAndSendRequest(params: { candidateId: string; stageI
     options: options.length,
     dropped: params.starts.length - options.length,
     holdsUntil: expiresAt.toISOString(),
+  });
+  // An older request for this interview that was waiting on the coordinator
+  // ("none of these work", expired) is now replaced: take it off the dashboard.
+  await db.scheduleRequest.updateMany({
+    where: { candidateId: candidate.id, stageId: stage.id, status: "needs_attention", id: { not: request.id } },
+    data: { status: "cancelled", attentionReason: "Replaced by new times." },
   });
   return { request, sent: options.length, dropped: params.starts.length - options.length };
 }

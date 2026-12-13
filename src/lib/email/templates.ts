@@ -68,3 +68,29 @@ ${p.note ? `\nCandidate's message:\n"${p.note}"\n` : ""}
 Open the request: ${p.link}`,
   };
 }
+
+export function hiringManagerReviewEmail(p: { managerName: string; candidateName: string; jobTitle: string; candidateZone: string; stageNames: string[]; link: string; askedBy: string }) {
+  return {
+    subject: `Approve ${p.candidateName} to interview? — ${p.jobTitle}`,
+    body: `Hi ${p.managerName.split(" ")[0]},
+
+${p.askedBy} would like your OK to move ${p.candidateName} forward for ${p.jobTitle} (they're in ${zoneLabel(p.candidateZone)}).
+
+One click decides it — approve them for an interview stage (${p.stageNames.join(", ")}) or mark them as not moving forward:
+
+${p.link}
+
+Once you approve, the recruiting team schedules the interview. No login needed; the link is just for you.
+
+${sig}`,
+  };
+}
+
+export function coordinatorDecisionEmail(p: { managerName: string; candidateName: string; approved: boolean; stageName?: string | null; note?: string | null; link: string }) {
+  return {
+    subject: p.approved ? `${p.managerName} approved ${p.candidateName} for ${p.stageName}` : `${p.managerName}: ${p.candidateName} is not moving forward`,
+    body: `${p.approved ? `${p.managerName} approved ${p.candidateName} for the ${p.stageName}. They now appear in New request — ready to schedule.` : `${p.managerName} decided ${p.candidateName} is not moving forward.`}
+${p.note ? `\nNote from ${p.managerName.split(" ")[0]}:\n"${p.note}"\n` : ""}
+${p.approved ? "Schedule now" : "Open"}: ${p.link}`,
+  };
+}

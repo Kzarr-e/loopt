@@ -108,13 +108,14 @@ model InterviewPlan {
 }
 
 model InterviewStage {
-  id       String             @id @default(cuid())
-  planId   String
-  plan     InterviewPlan      @relation(fields: [planId], references: [id], onDelete: Cascade)
-  name     String
-  order    Int
-  sessions InterviewSession[]
-  requests ScheduleRequest[]
+  id                 String             @id @default(cuid())
+  planId             String
+  plan               InterviewPlan      @relation(fields: [planId], references: [id], onDelete: Cascade)
+  name               String
+  order              Int
+  sessions           InterviewSession[]
+  requests           ScheduleRequest[]
+  approvedCandidates Candidate[]        @relation("ApprovedStage")
 }
 
 model InterviewSession {
@@ -135,27 +136,39 @@ model InterviewSession {
 }
 
 model Candidate {
-  id        String            @id @default(cuid())
-  name      String
-  email     String
-  phone     String?
-  timeZone  String
-  jobId     String
-  job       Job               @relation(fields: [jobId], references: [id])
-  requests  ScheduleRequest[]
-  createdAt DateTime          @default(now())
+  id       String            @id @default(cuid())
+  name     String
+  email    String
+  phone    String?
+  timeZone String
+  jobId    String
+  job      Job               @relation(fields: [jobId], references: [id])
+  requests ScheduleRequest[]
+
+  // Review: only candidates a recruiter or hiring manager approved can be scheduled.
+  status            String          @default("applied") // applied | approved | not_moving_forward
+  approvedStageId   String? // the interview stage they're approved for
+  approvedStage     InterviewStage? @relation("ApprovedStage", fields: [approvedStageId], references: [id])
+  decidedBy         String? // "Kay (Coordinator)" or "Sarah Chen (hiring manager)"
+  decidedAt         DateTime?
+  decisionNote      String?
+  reviewToken       String?         @unique // private link for the hiring manager to approve
+  reviewRequestedAt DateTime?
+  reviewerName      String?
+
+  createdAt DateTime @default(now())
 }
 
 model ScheduleRequest {
-  id              String     @id @default(cuid())
+  id              String         @id @default(cuid())
   candidateId     String
-  candidate       Candidate  @relation(fields: [candidateId], references: [id])
+  candidate       Candidate      @relation(fields: [candidateId], references: [id])
   stageId         String
   stage           InterviewStage @relation(fields: [stageId], references: [id])
   // draft | sent | held | booked | reschedule_requested | needs_attention | cancelled | completed
-  status          String     @default("draft")
+  status          String         @default("draft")
   attentionReason String?
-  token           String     @unique // secret part of the candidate link
+  token           String         @unique // secret part of the candidate link
   expiresAt       DateTime? // when the candidate link / holds expire
   optionsJson     String? // the options offered to the candidate (JSON)
   candidateNote   String? // "None of these work" free text
@@ -164,8 +177,8 @@ model ScheduleRequest {
   booking         Booking?
   messages        Message[]
   sentAt          DateTime?
-  createdAt       DateTime   @default(now())
-  updatedAt       DateTime   @updatedAt
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
 }
 
 model SlotHold {
@@ -219,18 +232,18 @@ model BookingInterviewer {
 }
 
 model Message {
-  id              String           @id @default(cuid())
-  requestId       String?
-  request         ScheduleRequest? @relation(fields: [requestId], references: [id], onDelete: SetNull)
-  toEmail         String
-  toName          String?
-  replyTo         String?
-  subject         String
-  body            String
-  icsContent      String? // calendar attachment, if any
-  status          String           @default("sent") // draft | approved | sent
-  createdBy       String           @default("human") // human | ai | system
-  createdAt       DateTime         @default(now())
+  id         String           @id @default(cuid())
+  requestId  String?
+  request    ScheduleRequest? @relation(fields: [requestId], references: [id], onDelete: SetNull)
+  toEmail    String
+  toName     String?
+  replyTo    String?
+  subject    String
+  body       String
+  icsContent String? // calendar attachment, if any
+  status     String           @default("sent") // draft | approved | sent
+  createdBy  String           @default("human") // human | ai | system
+  createdAt  DateTime         @default(now())
 }
 
 model AuditLog {

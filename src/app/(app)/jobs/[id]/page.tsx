@@ -2,6 +2,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { Flash, PageHeader } from "@/components/ui";
+import { CandidateReview, CandidateStatusChip, reviewFlash } from "@/components/candidate-review";
+import { reviewRows } from "@/lib/candidates";
+import { fmtDay, zoneLabel } from "@/lib/time";
 import { addSession, addStage, deleteSession } from "../actions";
 
 export default async function JobPage({ params, searchParams }: PageProps<"/jobs/[id]">) {
@@ -12,6 +15,12 @@ export default async function JobPage({ params, searchParams }: PageProps<"/jobs
     include: { hiringManager: true, plan: { include: { stages: { include: { sessions: { orderBy: { order: "asc" } } }, orderBy: { order: "asc" } } } } },
   });
   if (!job) notFound();
+  const [candidates, org] = await Promise.all([reviewRows({ jobId: job.id }), db.organization.findFirstOrThrow()]);
+  const flash = reviewFlash(sp);
+  const waiting = candidates.filter((c) => c.status === "applied").length;
+  const approvedCount = candidates.filter((c) => c.status === "approved").length;
+  const active = candidates.filter((c) => c.status !== "not_moving_forward");
+  const closed = candidates.filter((c) => c.status === "not_moving_forward");
   const skills = (await db.interviewerSkill.findMany({ distinct: ["tag"], select: { tag: true } })).map((s) => s.tag).sort();
 
   return (
@@ -19,6 +28,57 @@ export default async function JobPage({ params, searchParams }: PageProps<"/jobs
       <p className="mb-2 text-sm"><Link href="/jobs" className="text-slate-500 hover:text-slate-800">← Jobs</Link></p>
       <PageHeader title={job.title} subtitle={`${job.department ?? ""} · Hiring manager: ${job.hiringManager?.name ?? "not set"}`} />
       {sp.error === "in_use" && <Flash tone="error">That session is part of a booked interview, so it can&apos;t be deleted.</Flash>}
+      {flash && <Flash tone={flash.tone}>{flash.text}</Flash>}
+
+      <section id="candidates" className="card mb-6">
+        <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-slate-100 px-5 py-4">
+          <h2 className="font-semibold">
+            Candidates <span className="font-normal text-slate-500">({candidates.length} applied)</span>
+          </h2>
+          <p className="text-sm text-slate-500">
+            <span className={waiting ? "font-medium text-amber-700" : ""}>{waiting} waiting for review</span> · {approvedCount} approved to interview · {closed.length} not moving forward
+          </p>
+        </div>
+        {candidates.length === 0 && <p className="px-5 py-6 text-sm text-slate-500">No one has applied yet. Add candidates on the Candidates page.</p>}
+        <ul className="divide-y divide-slate-100">
+          {active.map((c) => (
+            <li key={c.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3">
+              <div className="min-w-52 flex-1">
+                <p className="flex flex-wrap items-center gap-2 font-medium">
+                  {c.name} <CandidateStatusChip status={c.status} />
+                </p>
+                <p className="text-sm text-slate-500">
+                  {zoneLabel(c.timeZone)} · applied {fmtDay(c.createdAt, org.timeZone)}
+                </p>
+              </div>
+              <CandidateReview
+                c={c}
+                stages={c.stages}
+                suggestedStageId={c.suggestedStageId}
+                hiringManager={job.hiringManager?.name ?? null}
+                openRequest={c.openRequest}
+                returnTo={`/jobs/${job.id}`}
+                zone={org.timeZone}
+              />
+            </li>
+          ))}
+        </ul>
+        {closed.length > 0 && (
+          <details className="border-t border-slate-100 px-5 py-3">
+            <summary className="cursor-pointer text-sm text-slate-500">Not moving forward ({closed.length})</summary>
+            <ul className="mt-2 divide-y divide-slate-100">
+              {closed.map((c) => (
+                <li key={c.id} className="flex flex-wrap items-center justify-between gap-3 py-2 text-sm">
+                  <span className="text-slate-600">{c.name}</span>
+                  <CandidateReview c={c} stages={c.stages} suggestedStageId={c.suggestedStageId} hiringManager={null} returnTo={`/jobs/${job.id}`} zone={org.timeZone} />
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
+      </section>
+
+      <h2 className="mb-3 text-lg font-semibold">Interview plan</h2>
 
       <div className="space-y-6">
         {job.plan?.stages.map((stage, si) => (

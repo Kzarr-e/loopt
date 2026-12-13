@@ -200,20 +200,29 @@ export async function seed(db: PrismaClient, log: (msg: string) => void = consol
   });
 
   // ── Candidates ───────────────────────────────────────────────────────────
+  // Everyone who applied shows on the job. Only candidates a recruiter or
+  // hiring manager approved (for a specific stage) can be scheduled.
+  const stage = (jobId: string, name: string) => db.interviewStage.findFirstOrThrow({ where: { name, plan: { jobId } } });
+  const [phone, onsite, panel] = await Promise.all([stage(backend.id, "Phone screen"), stage(backend.id, "Onsite loop"), stage(em.id, "Leadership panel")]);
+  const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000);
+  const approved = (stageId: string, by: string, d: number) => ({ status: "approved", approvedStageId: stageId, decidedBy: by, decidedAt: daysAgo(d) });
   await db.candidate.createMany({
     data: [
-      { name: "Ananya Rao", email: "ananya.rao@example.com", phone: "+91 98765 43210", timeZone: "Asia/Kolkata", jobId: backend.id },
-      { name: "Michael Torres", email: "michael.torres@example.com", phone: "+1 212 555 0142", timeZone: "America/New_York", jobId: backend.id },
-      { name: "Sophie Laurent", email: "sophie.laurent@example.com", timeZone: "Europe/London", jobId: backend.id },
-      { name: "Wei Zhang", email: "wei.zhang@example.com", timeZone: "America/Los_Angeles", jobId: em.id },
-      { name: "Fatima Khan", email: "fatima.khan@example.com", phone: "+1 312 555 0199", timeZone: "America/Chicago", jobId: em.id },
+      { name: "Ananya Rao", email: "ananya.rao@example.com", phone: "+91 98765 43210", timeZone: "Asia/Kolkata", jobId: backend.id, createdAt: daysAgo(12), ...approved(onsite.id, "Sarah Chen (hiring manager)", 1) },
+      { name: "Michael Torres", email: "michael.torres@example.com", phone: "+1 212 555 0142", timeZone: "America/New_York", jobId: backend.id, createdAt: daysAgo(6), ...approved(phone.id, "Kay (Coordinator)", 2) },
+      { name: "Sophie Laurent", email: "sophie.laurent@example.com", timeZone: "Europe/London", jobId: backend.id, createdAt: daysAgo(3) },
+      { name: "Daniel Okafor", email: "daniel.okafor@example.com", timeZone: "Africa/Lagos", jobId: backend.id, createdAt: daysAgo(1) },
+      { name: "Carlos Mendes", email: "carlos.mendes@example.com", timeZone: "America/Sao_Paulo", jobId: backend.id, createdAt: daysAgo(9), status: "not_moving_forward", decidedBy: "Sarah Chen (hiring manager)", decidedAt: daysAgo(4) },
+      { name: "Wei Zhang", email: "wei.zhang@example.com", timeZone: "America/Los_Angeles", jobId: em.id, createdAt: daysAgo(10), ...approved(panel.id, "David Kim (hiring manager)", 1) },
+      { name: "Fatima Khan", email: "fatima.khan@example.com", phone: "+1 312 555 0199", timeZone: "America/Chicago", jobId: em.id, createdAt: daysAgo(4) },
+      { name: "Lena Fischer", email: "lena.fischer@example.com", timeZone: "Europe/Berlin", jobId: em.id, createdAt: daysAgo(2) },
     ],
   });
 
   log(`✔ 1 organization, 1 coordinator (coordinator@loopt.dev)`);
   log(`✔ ${INTERVIEWERS.length} interviewers in NY, Chicago, LA, London, Hyderabad`);
   log(`✔ ${busyCount} calendar blocks over ~3 weeks (${interviewCount} existing interviews)`);
-  log(`✔ 2 jobs with interview plans, 5 candidates`);
+  log(`✔ 2 jobs with interview plans, 8 candidates (3 approved to interview, 4 waiting for review, 1 not moving forward)`);
 }
 
 // Run directly (npm run db:seed), not when imported by tests.

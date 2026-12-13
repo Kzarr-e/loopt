@@ -109,3 +109,45 @@ is used instead of delete so past interviews keep their history.
 
 **Overnight working hours** (e.g. 22:00–06:00) aren't supported yet; the form
 asks for hours that end at least 1 hour after they start on the same day.
+
+## Candidate review before scheduling (added 2026-12-12)
+
+**Only approved candidates can be scheduled.** Kay's direction: the job shows
+everyone who applied, but New request lists only candidates a recruiter or
+hiring manager approved. Statuses: *Waiting for review* → *Approved to
+interview* → (or) *Not moving forward*. This is a human decision; Loopt never
+judges or ranks candidates.
+
+**Approval is for a specific stage.** "Approved for Onsite loop" (not just
+"approved") so New request fills in the stage by itself and nobody schedules
+the wrong round. To move someone on, approve them for the next stage (the
+picker suggests the next stage not yet booked).
+
+**Enforced in the scheduling service, not just the screen.** Sending times
+refuses a candidate who isn't approved, or is approved for another stage. It
+also refuses a second live request for the same candidate and stage; a request
+that was waiting on the coordinator ("none of these work", expired) is closed
+automatically when new times are sent.
+
+**Hiring manager approves with one click.** "Ask Sarah to approve" emails the
+job's hiring manager a private link (like the candidate link: no login, the
+secret in the URL is the key). They pick a stage or "Not moving forward", can
+add a note, and the coordinator gets an email. The link shows the decision
+afterwards and can't be used to decide twice. Reconsidering resets it.
+
+**Not moving forward** withdraws any times still waiting on the candidate
+(holds released, so interviewers get the time back). A booked interview is not
+cancelled automatically, because that emails the candidate; the coordinator
+decides.
+
+**"Approve & schedule"** approves and opens New request with the candidate and
+stage already filled in: one click from "waiting for review" to "here are the
+best times".
+
+## Calendars: what the interviewer has to do
+
+Availability comes from the interviewer's real calendar (free/busy), not from
+them filling in a form. Working hours come from their calendar settings when
+available (otherwise the company default) and can be adjusted. Manually given
+availability is optional and only narrows things down; it never replaces the
+calendar.

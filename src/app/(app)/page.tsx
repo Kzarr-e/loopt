@@ -12,6 +12,13 @@ export default async function Dashboard() {
     orderBy: { updatedAt: "desc" },
   });
 
+  const [review, approved] = await Promise.all([
+    db.candidate.count({ where: { status: "applied" } }),
+    db.candidate.findMany({ where: { status: "approved" }, select: { approvedStageId: true, requests: { select: { stageId: true, status: true } } } }),
+  ]);
+  // Approved, but no live request for that stage yet → the coordinator's to-do.
+  const ready = approved.filter((c) => !c.requests.some((r) => r.stageId === c.approvedStageId && r.status !== "cancelled")).length;
+
   const now = new Date();
   const counts = {
     attention: requests.filter((r) => r.status === "needs_attention").length,
@@ -27,8 +34,10 @@ export default async function Dashboard() {
         action={<Link href="/requests/new" className="btn-primary">+ New schedule request</Link>}
       />
 
-      <div className="mb-8 grid gap-4 sm:grid-cols-3">
+      <div className="mb-8 grid gap-4 sm:grid-cols-3 lg:grid-cols-5">
         <Stat label="Needs attention" value={counts.attention} tone={counts.attention ? "red" : "slate"} />
+        <Stat label="Ready to schedule" value={ready} tone={ready ? "brand" : "slate"} href="/requests/new" hint="approved, no request yet" />
+        <Stat label="Waiting for review" value={review} tone="amber" href="/candidates?status=applied" hint="applied, not approved yet" />
         <Stat label="Waiting on candidate" value={counts.waiting} tone="amber" />
         <Stat label="Upcoming interviews" value={counts.upcoming} tone="emerald" />
       </div>
@@ -76,12 +85,20 @@ export default async function Dashboard() {
   );
 }
 
-function Stat({ label, value, tone }: { label: string; value: number; tone: "red" | "amber" | "emerald" | "slate" }) {
-  const color = { red: "text-red-600", amber: "text-amber-600", emerald: "text-emerald-600", slate: "text-slate-700" }[tone];
-  return (
-    <div className="card px-5 py-4">
+function Stat({ label, value, tone, href, hint }: { label: string; value: number; tone: "red" | "amber" | "emerald" | "slate" | "brand"; href?: string; hint?: string }) {
+  const color = { red: "text-red-600", amber: "text-amber-600", emerald: "text-emerald-600", slate: "text-slate-700", brand: "text-brand-600" }[tone];
+  const body = (
+    <>
       <p className="text-sm text-slate-500">{label}</p>
       <p className={`mt-1 text-3xl font-semibold ${color}`}>{value}</p>
-    </div>
+      {hint && <p className="text-xs text-slate-400">{hint}</p>}
+    </>
+  );
+  return href ? (
+    <Link href={href} className="card block px-5 py-4 transition hover:border-brand-500">
+      {body}
+    </Link>
+  ) : (
+    <div className="card px-5 py-4">{body}</div>
   );
 }
