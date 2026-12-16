@@ -36,13 +36,33 @@ export default async function OutboxPage() {
                   </p>
                 </div>
               </header>
-              <pre className="whitespace-pre-wrap font-sans text-sm leading-relaxed text-slate-700">{m.body}</pre>
+              <pre className="whitespace-pre-wrap font-sans text-sm leading-relaxed text-slate-700">
+                <Linkified text={m.body} />
+              </pre>
               {m.icsContent && (
                 <a href={`/api/messages/${m.id}/ics`} className="btn-secondary mt-4 px-3 py-1.5">📅 invite.ics</a>
               )}
             </article>
           ))}
         </div>
+      )}
+    </>
+  );
+}
+
+/** Makes the links inside an email clickable, so you can act as the recipient while testing. */
+function Linkified({ text }: { text: string }) {
+  const parts = text.split(/(https?:\/\/[^\s]+)/g);
+  return (
+    <>
+      {parts.map((p, i) =>
+        /^https?:\/\//.test(p) ? (
+          <a key={i} href={p} target="_blank" rel="noreferrer" className="break-all text-brand-600 underline">
+            {p}
+          </a>
+        ) : (
+          p
+        ),
       )}
     </>
   );
